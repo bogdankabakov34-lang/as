@@ -7,6 +7,7 @@ const path = require('node:path');
 protocol.registerSchemesAsPrivileged([{ scheme: 'rezka', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 const assets = Object.freeze({
   '/': ['index.html', 'text/html; charset=utf-8'],
+  '/editor/analysis.js': ['analysis.js', 'text/javascript; charset=utf-8'],
   '/editor/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/editor/style.css': ['style.css', 'text/css; charset=utf-8']
 });
@@ -35,6 +36,15 @@ async function start() {
   window.webContents.on('will-navigate', (event, url) => { if (url !== 'rezka://editor/') event.preventDefault(); });
   // Exports are downloaded with Electron's native save dialog rather than a browser tab.
   session.defaultSession.on('will-download', (_event, item) => { item.setSaveDialogOptions({ title: 'Сохранить видео', defaultPath: path.join(app.getPath('videos'), 'rezka-video.webm'), filters: [{ name: 'Видео WebM', extensions: ['webm'] }] }); });
+  if (process.env.REZKA_SMOKE === '1') {
+    const timeout = setTimeout(() => app.exit(1), 30000);
+    window.webContents.once('did-finish-load', async () => {
+      try {
+        const ready = await window.webContents.executeJavaScript("typeof RezkaAnalysis === 'object' && typeof RezkaAnalysis.beats === 'function' && !!document.getElementById('autoMode') && !!document.getElementById('musicFile')");
+        clearTimeout(timeout); app.exit(ready ? 0 : 1);
+      } catch { clearTimeout(timeout); app.exit(1); }
+    });
+  }
   await window.loadURL('rezka://editor/');
 }
 app.whenReady().then(start).catch(error => { console.error(error); app.quit(); });

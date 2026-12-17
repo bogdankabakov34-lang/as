@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const {envelope,audibleRegions,beats,parseRanges} = require('../public/editor/analysis');
+assert.deepEqual(envelope([Float32Array.from([0,0,1,1])],2,1),[0,1]);
+assert.deepEqual(audibleRegions([0,1,1,0,0,0,0,0,0,0,0,0,1,1,0],.1,1.5,-20,.5,0),[[.1,.30000000000000004],[1.2000000000000002,1.4000000000000001]]);
+assert.deepEqual(audibleRegions([0,0,0],.1,.3),[]);
+assert.deepEqual(parseRanges('00:01-00:02\n00:03.5-00:04',10),[[1,2],[3.5,4]]);
+assert.throws(() => parseRanges('2-11',10));
+assert.throws(() => parseRanges('bad',10));
+let levels = Array(100).fill(.01); levels[10]=.5; levels[30]=.5; levels[50]=.5;
+assert.deepEqual(beats(levels,.05),[.5,1.5,2.5]);
+console.log('Analysis tests passed');

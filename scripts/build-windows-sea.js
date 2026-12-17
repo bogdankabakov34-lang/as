@@ -7,7 +7,7 @@ const output = process.argv[2];
 if (!output) throw new Error('Pass the directory for generated SEA files');
 fs.mkdirSync(output, {recursive:true});
 const assets = {};
-for (const [url, name, type] of [['/', 'index.html', 'text/html; charset=utf-8'], ['/editor/app.js','app.js','text/javascript; charset=utf-8'], ['/editor/style.css','style.css','text/css; charset=utf-8']]) {
+for (const [url, name, type] of [['/', 'index.html', 'text/html; charset=utf-8'], ['/editor/analysis.js','analysis.js','text/javascript; charset=utf-8'], ['/editor/app.js','app.js','text/javascript; charset=utf-8'], ['/editor/style.css','style.css','text/css; charset=utf-8']]) {
   assets[url] = { type, data: fs.readFileSync(path.join(root,'public/editor',name)).toString('base64') };
 }
 const launcher = `

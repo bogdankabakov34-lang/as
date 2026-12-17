@@ -7,6 +7,7 @@ on:
       - 'desktop/**'
       - 'public/editor/**'
       - '.github/workflows/desktop.yml'
+      - 'tests/**'
 permissions:
   contents: write
 jobs:
@@ -20,6 +21,16 @@ jobs:
       - name: Install desktop build dependencies
         working-directory: desktop
         run: npm install --no-audit --no-fund
+      - name: Test analysis and desktop launch
+        working-directory: desktop
+        shell: pwsh
+        env:
+          REZKA_SMOKE: '1'
+        run: |
+          node ../tests/analysis.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./node_modules/.bin/electron.cmd .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows desktop app
         working-directory: desktop
         run: npm run dist

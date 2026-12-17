@@ -6,6 +6,7 @@ const assets = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/editor': ['index.html', 'text/html; charset=utf-8'],
   '/editor/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/editor/analysis.js': ['analysis.js', 'text/javascript; charset=utf-8'],
   '/editor/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/editor/style.css': ['style.css', 'text/css; charset=utf-8']
 };
