@@ -1,0 +1,24 @@
+{
+  "name": "rezka-desktop",
+  "version": "0.2.0",
+  "description": "Локальный видеоредактор REZKA",
+  "main": "main.js",
+  "author": "REZKA",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "35.7.5",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "app.rezka.editor",
+    "productName": "REZKA",
+    "files": ["main.js", "package.json"],
+    "extraResources": [{ "from": "../public/editor", "to": "editor", "filter": ["index.html", "app.js", "style.css"] }],
+    "win": { "target": "portable", "artifactName": "REZKA-Desktop-${version}-${arch}.${ext}" },
+    "directories": { "output": "dist" }
+  }
+}
