@@ -29,6 +29,9 @@ jobs:
         run: |
           node ../tests/analysis.test.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:REZKA_FFMPEG = Join-Path (Get-Location) 'node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe'
+          node ../tests/native-audio.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./node_modules/.bin/electron.cmd .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows desktop app

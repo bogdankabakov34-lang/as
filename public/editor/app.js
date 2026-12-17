@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const video = $('video'), files = [], clips = [];
   let selected = -1, zoom = 1, playing = false, exporting = false, timer, audioContext, audioDestination;
-  let db, savingTimer, restoring = true, saveWarning = false, musicFile = null, logo = null, logoUrl = null, musicElement, musicSource, musicGain, analyzing = false;
+  let db, savingTimer, restoring = true, saveWarning = false, musicFile = null, logo = null, logoUrl = null, musicElement, musicSource, musicGain, musicPath = null, analyzing = false;
   const format = n => { n = Math.max(0, Math.floor(n || 0)); return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
   function toast(message) { $('toast').textContent = message; $('toast').classList.add('show'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('show'), 4000); }
   function tab(name) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name)); $('autoPanel').hidden = name !== 'auto'; $('manualPanel').hidden = name !== 'manual'; }
@@ -22,7 +22,8 @@
       const url = URL.createObjectURL(file), probe = document.createElement('video');
       try {
         const duration = await new Promise((resolve, reject) => { probe.preload = 'metadata'; probe.onloadedmetadata = () => Number.isFinite(probe.duration) && probe.duration > 0 ? resolve(probe.duration) : reject(); probe.onerror = reject; probe.src = url; });
-        const item = { name: file.name, url, duration, blob: file }; files.push(item); clips.push({file:item, start:0, end:duration});
+        const nativePath = window.rezkaDesktop ? window.rezkaDesktop.getPathForFile(file) : null;
+        const item = { name: file.name, url, duration, blob: file, nativePath }; files.push(item); clips.push({file:item, start:0, end:duration});
         if (selected < 0) { selected = 0; loadSelected(); }
       } catch { URL.revokeObjectURL(url); toast(`Не удалось открыть ${file.name}. Попробуйте другой формат.`); }
     }
@@ -53,8 +54,9 @@
     if (video.src !== clip.file.url) { video.src = clip.file.url; }
     video.currentTime = clip.start; $('currentTime').textContent = format(clip.start); $('duration').textContent = format(clip.end); $('play').textContent = '▶';
   }
+  if (window.rezkaDesktop) window.rezkaDesktop.onAnalysisProgress(seconds => { if (analyzing) $('auto').textContent = `Анализ: ${format(seconds)}`; });
   $('autoMode').onchange = () => { $('silenceOptions').hidden = $('autoMode').value !== 'silence'; $('timecodeOptions').hidden = $('autoMode').value !== 'timecodes'; };
-  $('musicFile').onchange = e => { if (exporting || analyzing) return; musicFile = e.target.files[0] || null; $('musicInfo').textContent = musicFile ? musicFile.name : 'Без музыки'; };
+  $('musicFile').onchange = e => { if (exporting || analyzing) return; musicFile = e.target.files[0] || null; musicPath = musicFile && window.rezkaDesktop ? window.rezkaDesktop.getPathForFile(musicFile) : null; $('musicInfo').textContent = musicFile ? musicFile.name : 'Без музыки'; };
   $('logoFile').onchange = e => { if (exporting || analyzing) return; if (logoUrl) URL.revokeObjectURL(logoUrl); const file = e.target.files[0]; logo = null; logoUrl = file ? URL.createObjectURL(file) : null; if (logoUrl) { const img = new Image(); img.onload = () => { logo = img; }; img.onerror = () => toast('Не удалось открыть логотип.'); img.src = logoUrl; } };
   async function decodeAudio(file) {
     if (file.size > 250 * 1024 * 1024) throw new Error('Файл слишком велик для анализа в памяти (максимум 250 МБ).');
@@ -63,7 +65,8 @@
     catch { throw new Error('Не удалось прочитать аудиодорожку. Проверьте формат и наличие звука.'); }
     finally { await ctx.close(); }
   }
-  async function levelsOf(file) {
+  async function levelsOf(file, nativePath) {
+    if (window.rezkaDesktop) { if (!nativePath) throw new Error('Для старого проекта нажмите «Новый проект» и заново добавьте исходные файлы: ранее их пути не сохранялись.'); try { return await window.rezkaDesktop.analyzeAudio(nativePath); } catch (error) { throw new Error(error.message || 'Не удалось проанализировать звук.'); } }
     const buffer = await decodeAudio(file); const channels = [];
     for (let i = 0; i < buffer.numberOfChannels; i++) channels.push(buffer.getChannelData(i));
     return { levels: RezkaAnalysis.envelope(channels, buffer.sampleRate), duration: buffer.duration };
@@ -80,10 +83,10 @@
         RezkaAnalysis.parseRanges($('timecodes').value, files[0].duration).forEach(([start,end]) => result.push({file:files[0],start,end}));
       } else if (mode === 'silence') {
         const threshold = Number($('threshold').value); if (!Number.isFinite(threshold) || threshold < -80 || threshold > -5) throw new Error('Порог должен быть от −80 до −5 дБ.');
-        for (const file of files) { const audio = await levelsOf(file.blob); RezkaAnalysis.audibleRegions(audio.levels, .05, Math.min(file.duration,audio.duration), threshold).forEach(([start,end]) => { if (end - start >= .1) result.push({file,start,end}); }); }
+        for (const file of files) { const audio = await levelsOf(file.blob, file.nativePath); RezkaAnalysis.audibleRegions(audio.levels, .05, Math.min(file.duration,audio.duration), threshold).forEach(([start,end]) => { if (end - start >= .1) result.push({file,start,end}); }); }
       } else if (mode === 'beats') {
         if (!musicFile) throw new Error('Добавьте музыку для поиска ударов.');
-        const music = await levelsOf(musicFile), cuts = RezkaAnalysis.beats(music.levels,.05);
+        const music = await levelsOf(musicFile, musicPath), cuts = RezkaAnalysis.beats(music.levels,.05);
         if (cuts.length < 2) throw new Error('Удары не найдены. Попробуйте музыку с более выраженным ритмом.');
         const points = [0, ...cuts.filter(x => x > .3 && x < music.duration - .2), music.duration];
         const speed = Number($('speed').value); let index = 0, position = 0;
@@ -161,7 +164,7 @@
     $('saveStatus').textContent = 'Сохранение…';
     clearTimeout(savingTimer);
     savingTimer = setTimeout(() => {
-      const project = { files: files.map(f => ({name:f.name, duration:f.duration, blob:f.blob})), clips: clips.map(c => ({fileIndex:files.indexOf(c.file), start:c.start, end:c.end})), selected };
+      const project = { files: files.map(f => ({name:f.name, duration:f.duration, blob:f.blob, nativePath:f.nativePath})), clips: clips.map(c => ({fileIndex:files.indexOf(c.file), start:c.start, end:c.end})), selected };
       try {
         const tx = db.transaction('project', 'readwrite');
         tx.objectStore('project').put(project, 'current');

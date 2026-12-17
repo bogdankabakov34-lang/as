@@ -1,5 +1,6 @@
 'use strict';
-const { app, BrowserWindow, protocol, session } = require('electron');
+const { app, BrowserWindow, protocol, session, ipcMain } = require('electron');
+const { measureAudio } = require('./audio-levels');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -27,10 +28,15 @@ async function start() {
       } });
     } catch { return new Response('Unable to load app', { status: 500 }); }
   });
+  const ffmpeg = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg', 'ffmpeg.exe') : path.join(__dirname, 'node_modules', '@ffmpeg-installer', 'win32-x64', 'ffmpeg.exe');
+  ipcMain.handle('audio:analyze', async (event, input) => {
+    if (event.senderFrame.url !== 'rezka://editor/') throw new Error('Недопустимый источник запроса.');
+    try { return { result: await measureAudio(ffmpeg, input, seconds => { if (!event.sender.isDestroyed()) event.sender.send('audio:progress', seconds); }) }; } catch (error) { return { error: error.message || 'Ошибка анализа звука.' }; }
+  });
   const window = new BrowserWindow({
     title: 'REZKA', width: 1500, height: 900, minWidth: 800, minHeight: 600,
     backgroundColor: '#f6f6f4', autoHideMenuBar: true,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => { if (url !== 'rezka://editor/') event.preventDefault(); });
@@ -40,7 +46,7 @@ async function start() {
     const timeout = setTimeout(() => app.exit(1), 30000);
     window.webContents.once('did-finish-load', async () => {
       try {
-        const ready = await window.webContents.executeJavaScript("typeof RezkaAnalysis === 'object' && typeof RezkaAnalysis.beats === 'function' && !!document.getElementById('autoMode') && !!document.getElementById('musicFile')");
+        const ready = await window.webContents.executeJavaScript("typeof RezkaAnalysis === 'object' && typeof RezkaAnalysis.beats === 'function' && typeof window.rezkaDesktop?.getPathForFile === 'function' && typeof window.rezkaDesktop?.analyzeAudio === 'function' && !!document.getElementById('autoMode') && !!document.getElementById('musicFile')");
         clearTimeout(timeout); app.exit(ready ? 0 : 1);
       } catch { clearTimeout(timeout); app.exit(1); }
     });

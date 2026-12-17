@@ -1,6 +1,6 @@
 {
   "name": "rezka-desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Локальный видеоредактор REZKA",
   "main": "main.js",
   "author": "REZKA",
@@ -16,9 +16,37 @@
   "build": {
     "appId": "app.rezka.editor",
     "productName": "REZKA",
-    "files": ["main.js", "package.json"],
-    "extraResources": [{ "from": "../public/editor", "to": "editor", "filter": ["index.html", "app.js", "style.css", "analysis.js"] }],
-    "win": { "target": "portable", "artifactName": "REZKA-Desktop-${version}-${arch}.${ext}" },
-    "directories": { "output": "dist" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "audio-levels.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../public/editor",
+        "to": "editor",
+        "filter": [
+          "index.html",
+          "app.js",
+          "style.css",
+          "analysis.js"
+        ]
+      },
+      {
+        "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
+        "to": "ffmpeg/ffmpeg.exe"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "REZKA-Desktop-${version}-${arch}.${ext}"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0"
   }
 }
