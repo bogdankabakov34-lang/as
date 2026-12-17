@@ -9,7 +9,11 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static('public'));
+// Keep the existing social network available while making the editor the landing page.
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public/editor/index.html')));
+app.get('/editor', (req, res) => res.redirect('/'));
+app.get('/social', (req, res) => res.sendFile(path.join(__dirname, 'public/index.html')));
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
     secret: 'your_secret_key_change_this_to_random_string',
     resave: false,
