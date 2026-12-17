@@ -30,3 +30,11 @@ jobs:
           name: REZKA-Windows-x64
           path: desktop/dist/REZKA-Desktop-*.exe
           if-no-files-found: error
+      - name: Publish preliminary Windows build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $file = (Get-ChildItem desktop/dist/REZKA-Desktop-*.exe | Select-Object -First 1).FullName
+          gh release create "rezka-desktop-${{ github.run_id }}" "$file" --target "${{ github.sha }}" --title "REZKA Desktop — предварительная сборка" --notes "Предварительная неподписанная сборка. Настольное окно без сервера; функции редактора ограничены. Подробности в desktop/README.md." --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
